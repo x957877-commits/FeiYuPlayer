@@ -1,9 +1,12 @@
 package com.rcmiku.music.ui.components
 
+import com.rcmiku.music.ui.adaptive.tvFocusOutline
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import com.rcmiku.music.ui.adaptive.tvRowHighlight
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -43,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.rcmiku.music.constants.miuixDp
 import com.rcmiku.music.R
 import com.rcmiku.music.ui.icons.Remove
 import kotlinx.coroutines.delay
@@ -62,6 +66,8 @@ fun TimePickerDialog(
     val setTimes = remember { mutableStateOf(5.minutes) }
 
     AlertDialog(
+        // HyperOS 的弹层圆角更大（与通用 Dialog 保持一致）
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(miuixDp(24.dp, 28.dp)),
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(R.string.sleep_timer)) },
         text = {
@@ -113,12 +119,12 @@ fun TimePickerDialog(
         confirmButton = {
             TextButton(onClick = {
                 onTimeSet(setTimes.value.inWholeSeconds)
-            }) {
+            }, modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))) {
                 Text(text = stringResource(R.string.settings))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))) {
                 Text(text = stringResource(R.string.cancel))
             }
         }
@@ -182,6 +188,8 @@ fun InteractiveButton(
                     }
                 }
             }
+            .focusable()
+            .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(),

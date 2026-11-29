@@ -5,7 +5,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rcmiku.music.data.favoriteSongIdsDatastore
-import com.rcmiku.ncmapi.api.account.AccountApi
 import com.rcmiku.ncmapi.api.playlist.PlaylistApi
 import com.rcmiku.ncmapi.model.PlaylistDetailResponse
 import com.rcmiku.ncmapi.model.PlaylistInfoResponse
@@ -57,13 +56,15 @@ class PlaylistScreenViewModel @Inject constructor(
 
     private fun fetchWithObserver() {
         viewModelScope.launch {
+            // 注意：以前这里用 AccountApi.favoriteSongLikeChange() 当作「是否刷新」的开关，
+            // 但该接口在接口层是未实现的桩（恒返回失败），onSuccess 永不触发
+            // → 「我喜欢的音乐」整页空白。现在直接拉取，并在收藏变化时自动刷新。
             context.favoriteSongIdsDatastore.data.distinctUntilChanged().collectLatest {
-                playlistId?.let {
-                    AccountApi.favoriteSongLikeChange().onSuccess {
-                        _playlistDetail.value = PlaylistApi.playlistV6Detail(
-                            id = playlistId,
-                        ).getOrNull()
-                    }
+                playlistId?.let { id ->
+                    // 「我喜欢的音乐」这类歌单用 EAPI 版接口更可靠：
+                    // WEAPI 版对会员歌单常返回空 tracks，页面就会是空白。
+                    val n = limit?.takeIf { it > 0 } ?: 999
+                    _playlistDetail.value = PlaylistApi.playlistDetail(id = id, limit = n).getOrNull()
                 }
             }
         }

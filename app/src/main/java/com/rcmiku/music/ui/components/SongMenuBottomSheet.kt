@@ -1,8 +1,13 @@
 package com.rcmiku.music.ui.components
 
+import com.rcmiku.music.constants.SmallCornerRadius
+import com.rcmiku.music.constants.miuixDp
+import com.rcmiku.music.constants.groupCardShape
 import android.content.Intent
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import com.rcmiku.music.ui.adaptive.tvRowHighlight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import kotlinx.coroutines.delay
 import coil3.compose.AsyncImage
 import com.rcmiku.music.LocalPlayerController
 import com.rcmiku.music.R
@@ -49,12 +55,14 @@ import com.rcmiku.music.data.favoriteSongIdsDatastore
 import com.rcmiku.music.extensions.addToPlaylist
 import com.rcmiku.music.extensions.insertToPlaylist
 import com.rcmiku.music.ui.icons.Album
+import com.rcmiku.music.ui.icons.Comment
 import com.rcmiku.music.ui.icons.Artist
 import com.rcmiku.music.ui.icons.Favorite
 import com.rcmiku.music.ui.icons.FavoriteFill
 import com.rcmiku.music.ui.icons.PlaylistAdd
 import com.rcmiku.music.ui.icons.PlaylistInsert
 import com.rcmiku.music.ui.icons.SongListAdd
+import com.rcmiku.music.ui.navigation.CommentsNav
 import com.rcmiku.music.ui.navigation.AlbumNav
 import com.rcmiku.music.ui.navigation.ArtistNav
 import com.rcmiku.music.utils.FavoriteSongIdsUtil
@@ -96,7 +104,7 @@ fun SongMenuBottomSheet(
             sheetState = bottomSheetState,
         ) {
             LazyColumn(
-                Modifier.padding(horizontal = 12.dp),
+                Modifier.padding(horizontal = miuixDp(12.dp, 16.dp)),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
 
@@ -125,20 +133,20 @@ fun SongMenuBottomSheet(
                                     text = it.name,
                                     maxLines = 1,
                                     style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.basicMarquee()
+                                    modifier = Modifier.basicMarquee(iterations = 1)
                                 )
                                 Text(
                                     text = it.ar.joinToString("/") { it.name },
                                     maxLines = 1,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.basicMarquee(),
+                                    modifier = Modifier.basicMarquee(iterations = 1),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
                                     text = makeTimeString(it.dt),
                                     maxLines = 1,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.basicMarquee(),
+                                    modifier = Modifier.basicMarquee(iterations = 1),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -151,18 +159,60 @@ fun SongMenuBottomSheet(
 
                 item {
                     Card(
-                        shape = RoundedCornerShape(
-                            topStart = 16.dp,
-                            topEnd = 16.dp,
-                            bottomStart = 8.dp,
-                            bottomEnd = 8.dp
-                        ),
+                        shape = RoundedCornerShape(SmallCornerRadius),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(64.dp)
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .clickable {
+                                    val target = song
+                                    onDismiss()
+                                    // 先让底部弹窗收起再跳转，否则会出现「要返回两次才能看到评论」
+                                    if (target != null) {
+                                        scope.launch {
+                                            delay(320)
+                                            navController.navigate(
+                                                CommentsNav(
+                                                    songId = target.id,
+                                                    songName = target.name,
+                                                    artist = target.ar.joinToString("/") { it.name },
+                                                    coverUrl = target.al.picUrl
+                                                )
+                                            )
+                                        }
+                                    }
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Comment,
+                                contentDescription = null,
+                                Modifier.padding(horizontal = 12.dp)
+                            )
+                            Text(
+                                text = "歌曲评论",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Card(
+                        // HyperOS 用更大更统一的圆角；形状随外观切换
+                        shape = groupCardShape(atTop = true, atBottom = false),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable {
                                     openArtistBottomSheet = true
                                     onDismiss()
@@ -183,13 +233,15 @@ fun SongMenuBottomSheet(
 
                 item {
                     Card(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(SmallCornerRadius),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(64.dp)
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable {
                                     openArtistBottomSheet = true
                                     onDismiss()
@@ -210,13 +262,15 @@ fun SongMenuBottomSheet(
 
                 item {
                     Card(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(SmallCornerRadius),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(64.dp)
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable {
                                     openSongListBottomSheet = true
                                     onDismiss()
@@ -237,13 +291,15 @@ fun SongMenuBottomSheet(
 
                 item {
                     Card(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(SmallCornerRadius),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(64.dp)
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable {
                                     song?.let { mediaController?.insertToPlaylist(song = it) }
                                     onDismiss()
@@ -264,13 +320,15 @@ fun SongMenuBottomSheet(
 
                 item {
                     Card(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(SmallCornerRadius),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(64.dp)
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable {
                                     song?.let { mediaController?.addToPlaylist(song = it) }
                                     onDismiss()
@@ -291,13 +349,15 @@ fun SongMenuBottomSheet(
 
                 item {
                     Card(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(SmallCornerRadius),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(64.dp)
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable {
                                     song?.id?.let { songId ->
                                         scope.launch {
@@ -342,6 +402,8 @@ fun SongMenuBottomSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(64.dp)
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable(onClick = {
                                     song?.id?.let {
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply {

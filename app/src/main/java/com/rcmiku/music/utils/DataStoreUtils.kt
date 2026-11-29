@@ -51,11 +51,16 @@ fun <T> rememberPreference(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    // 注意：collectAsState 的 initial 参数每次重组都会被求值，
+    // 而 context.dataStore[key] 是阻塞式读取（内部 runBlocking），
+    // 放在这里会导致「每次重组都读一次磁盘/反序列化」——主线程卡顿的主要来源。
+    // 用 remember 只读一次。
+    val initial = remember { context.dataStore[key] ?: defaultValue }
     val state = remember {
         context.dataStore.data
             .map { it[key] ?: defaultValue }
             .distinctUntilChanged()
-    }.collectAsState(context.dataStore[key] ?: defaultValue)
+    }.collectAsState(initial)
 
     return remember {
         object : MutableState<T> {
@@ -83,7 +88,8 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
-    val initialValue = context.dataStore[key].toEnum(defaultValue = defaultValue)
+    // 同上：初始值只读一次，避免每次重组都做阻塞式读取
+    val initialValue = remember { context.dataStore[key].toEnum(defaultValue = defaultValue) }
     val state = remember {
         context.dataStore.data
             .map { it[key].toEnum(defaultValue = defaultValue) }

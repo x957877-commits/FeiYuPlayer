@@ -26,18 +26,12 @@ class RecordScreenViewModel @Inject constructor(savedStateHandle: SavedStateHand
         _songRecordType.value = songRecordType
     }
 
-    private fun fetchSongRecord() {
-        viewModelScope.launch {
-            uid?.let {
-                _songRecord.value = AccountApi.songRecord(it, _songRecordType.value).getOrNull()
-            }
-        }
-    }
-
     init {
         viewModelScope.launch {
-            songRecordType.collectLatest {
-                fetchSongRecord()
+            songRecordType.collectLatest { type ->
+                uid?.let {
+                    _songRecord.value = AccountApi.songRecord(it, type).getOrNull()
+                }
             }
         }
     }

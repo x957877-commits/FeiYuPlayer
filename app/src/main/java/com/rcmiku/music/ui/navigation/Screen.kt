@@ -5,12 +5,29 @@ import kotlinx.serialization.Serializable
 sealed class Screen(val route: String) {
     data object Home : Screen("home")
     data object Explore : Screen("explore")
+    data object Fm : Screen("fm")
+    data object ProgressBarStyle : Screen("progressBarStyle")
+    data object Equalizer : Screen("equalizer")
+    data object PlatformRoutes : Screen("platformRoutes")
     data object Library : Screen("library")
     data object Settings : Screen("settings")
+
+    /**
+     * 设置二级页：只显示某一分类下的具体设置项。
+     *
+     * 设置项从 24 个平铺改成「一级分类 → 点进去看二级」，避免一屏塞满。
+     * [category] 是分类 id（account / playback / appearance / layout / storage）。
+     */
+    data object SettingsCategory : Screen("settings/category/{category}") {
+        fun createRoute(category: String) = "settings/category/$category"
+    }
     data object TopList : Screen("topList")
     data object AlbumSublist : Screen("albumSublist")
     data object Login : Screen("login")
     data object Search : Screen("search")
+    data object About : Screen("about")
+    data object MusicSources : Screen("musicSources")
+    data object Cache : Screen("cache")
 }
 
 @Serializable
@@ -33,3 +50,16 @@ data class RadioNav(val radioId: Long)
 
 @Serializable
 data class UserPlayListNav(val userId: Long, val type: String)
+
+@Serializable
+data class CommentsNav(
+    val songId: Long,
+    val songName: String = "",
+    val artist: String = "",
+    val coverUrl: String = ""
+)
+
+
+
+@Serializable
+data object DownloadsNav

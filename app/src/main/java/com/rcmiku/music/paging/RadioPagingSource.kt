@@ -8,8 +8,10 @@ import com.rcmiku.ncmapi.model.Radio
 class RadioPagingSource(private val radioId: Long) : PagingSource<Int, Radio>() {
     override fun getRefreshKey(state: PagingState<Int, Radio>): Int? {
         return state.anchorPosition?.let { anchorPosition ->
-            state.closestPageToPosition(anchorPosition)?.prevKey?.plus(1)
-                ?: state.closestPageToPosition(anchorPosition)?.nextKey?.minus(1)
+            state.closestPageToPosition(anchorPosition)?.let { page ->
+                page.prevKey?.plus(page.data.size)
+                    ?: page.nextKey?.minus(page.data.size)
+            }
         }
     }
 
@@ -21,10 +23,11 @@ class RadioPagingSource(private val radioId: Long) : PagingSource<Int, Radio>() 
             if (response.isSuccess) {
                 val radio = response.getOrThrow()
                 val data = radio.data.programs
-                val nextKey = if (radio.data.more) offset + limit else null
+                val nextOffset = offset + data.size
+                val nextKey = if (radio.data.more && data.isNotEmpty()) nextOffset else null
                 LoadResult.Page(
                     data = data,
-                    prevKey = if (offset == 0) null else offset - limit,
+                    prevKey = if (offset == 0) null else (offset - limit).coerceAtLeast(0),
                     nextKey = nextKey
                 )
             } else {

@@ -1,5 +1,7 @@
 package com.rcmiku.music.ui.screen
 
+import com.rcmiku.music.ui.adaptive.tvFocusOutline
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,15 +50,22 @@ import com.rcmiku.music.constants.ncmCookieKey
 import com.rcmiku.music.ui.components.Dialog
 import com.rcmiku.music.ui.components.LibraryListButton
 import com.rcmiku.music.ui.components.NavigationTitle
+import com.rcmiku.music.constants.miuixDp
+import com.rcmiku.music.ui.components.miuix.MiuixTileColors
 import com.rcmiku.music.ui.components.TopBar
+import com.rcmiku.music.ui.theme.LocalIsMiuix
 import com.rcmiku.music.ui.icons.Album
 import com.rcmiku.music.ui.icons.Cloud
 import com.rcmiku.music.ui.icons.Favorite
 import com.rcmiku.music.ui.icons.Leaderboard
+import com.rcmiku.music.ui.icons.LibraryMusic
 import com.rcmiku.music.ui.icons.Logout
 import com.rcmiku.music.ui.icons.Star
 import com.rcmiku.music.ui.icons.VipFill
 import com.rcmiku.music.ui.navigation.CloudSongNav
+import com.rcmiku.music.ui.icons.Comment
+import com.rcmiku.music.ui.icons.Down
+import com.rcmiku.music.ui.navigation.DownloadsNav
 import com.rcmiku.music.ui.navigation.PlaylistNav
 import com.rcmiku.music.ui.navigation.RecordNav
 import com.rcmiku.music.ui.navigation.Screen
@@ -75,6 +84,7 @@ fun LibraryScreen(
     val userInfoBatchState by libraryScreenViewModel.userInfo.collectAsState()
     val favoriteSongState by libraryScreenViewModel.favoriteSong.collectAsState()
     var logout by rememberSaveable { mutableStateOf(false) }
+    val isMiuix = LocalIsMiuix.current
 
     LaunchedEffect(ncmCookie) {
         if (ncmCookie.isNotEmpty()) {
@@ -82,7 +92,10 @@ fun LibraryScreen(
         }
     }
 
-    Scaffold(topBar = {
+    Scaffold(
+        // 关键：不消费系统栏 inset，页面才能 edge-to-edge 铺到屏幕底部
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
         TopBar(navController = navController, titleRes = R.string.library)
     }
     ) { padding ->
@@ -95,28 +108,35 @@ fun LibraryScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = miuixDp(12.dp, 16.dp)),
+                    // HyperOS：资料卡圆角更大（20dp），底色用纯白/深灰卡片色
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                        if (isMiuix) 20.dp else 12.dp
+                    ),
                     colors = CardDefaults.cardColors()
-                        .copy(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                        .copy(
+                            containerColor = if (isMiuix) MaterialTheme.colorScheme.surface
+                            else MaterialTheme.colorScheme.surfaceContainer
+                        )
                 ) {
                     Row(
                         modifier = Modifier
-                            .padding(12.dp)
+                            .padding(miuixDp(12.dp, 16.dp))
                             .height(64.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            modifier = Modifier.size(64.dp),
+                            modifier = Modifier.size(miuixDp(64.dp, 56.dp)),
                             contentAlignment = Alignment.BottomEnd
                         ) {
                             AsyncImage(
-                                model = it.account.profile.avatarUrl,
+                                model = it.profile?.avatarUrl,
                                 contentDescription = null,
                                 modifier = Modifier
-                                    .size(64.dp)
+                                    .size(miuixDp(64.dp, 56.dp))
                                     .clip(CircleShape)
                             )
-                            if (it.account.profile.vipType != 0)
+                            if ((it.profile?.vipType ?: 0) != 0)
                                 Icon(
                                     imageVector = VipFill,
                                     contentDescription = null,
@@ -133,17 +153,19 @@ fun LibraryScreen(
                             verticalArrangement = Arrangement.SpaceAround
                         ) {
                             Text(
-                                text = it.account.profile.nickname,
+                                text = it.profile?.nickname ?: it.account.userName.orEmpty(),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                // HyperOS：昵称用正文色，不用主题色
+                                color = if (isMiuix) MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.primary
                             )
                             Badge(
                                 content = {
                                     Text(
                                         text = stringResource(
                                             R.string.level,
-                                            it.level.data.level
+                                            it.level?.data?.level ?: 0
                                         ),
                                         fontSize = 10.sp,
                                         fontStyle = FontStyle.Italic
@@ -154,7 +176,9 @@ fun LibraryScreen(
 
                         IconButton(onClick = {
                             logout = true
-                        }) {
+                        },
+                            modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape)
+                        ) {
                             Icon(
                                 imageVector = Logout,
                                 contentDescription = null,
@@ -171,49 +195,43 @@ fun LibraryScreen(
             )
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                modifier = Modifier.padding(horizontal = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(horizontal = miuixDp(12.dp, 16.dp)),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    bottom = com.rcmiku.music.ui.components.LocalFloatingNavContentPadding.current
+                ),
+                // HyperOS 的网格间距比 M3 略大，卡片之间更透气
+                verticalArrangement = Arrangement.spacedBy(miuixDp(8.dp, 10.dp)),
+                horizontalArrangement = Arrangement.spacedBy(miuixDp(8.dp, 10.dp))
             ) {
                 item {
                     LibraryListButton(
                         title = stringResource(R.string.favorite_music),
+                        icon = Favorite,
+                        iconTint = if (isMiuix) MiuixTileColors.Red else MaterialTheme.colorScheme.primary,
                         onClick = {
                             favoriteSongState?.data?.id?.let {
                                 navController.navigate(PlaylistNav(playlistId = it, noCache = true))
                             }
-                        },
-                        trailingContent = {
-                            Icon(
-                                imageVector = Favorite,
-                                contentDescription = null,
-                                Modifier.size(32.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
                         })
                 }
                 item {
                     LibraryListButton(
                         title = stringResource(R.string.favorite_album),
+                        icon = Album,
+                        iconTint = if (isMiuix) MiuixTileColors.Orange else MaterialTheme.colorScheme.primary,
                         onClick = {
                             favoriteSongState?.data?.id?.let {
                                 navController.navigate(Screen.AlbumSublist.route)
                             }
-                        },
-                        trailingContent = {
-                            Icon(
-                                imageVector = Album,
-                                contentDescription = null,
-                                Modifier.size(32.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
                         })
                 }
                 item {
                     LibraryListButton(
                         title = stringResource(R.string.create_playlist),
+                        icon = Icons.AutoMirrored.Outlined.List,
+                        iconTint = if (isMiuix) MiuixTileColors.Blue else MaterialTheme.colorScheme.primary,
                         onClick = {
-                            userInfoBatchState?.account?.profile?.userId?.let {
+                            userInfoBatchState?.profile?.userId?.let {
                                 navController.navigate(
                                     UserPlayListNav(
                                         userId = it,
@@ -221,21 +239,15 @@ fun LibraryScreen(
                                     )
                                 )
                             }
-                        },
-                        trailingContent = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.List,
-                                contentDescription = null,
-                                Modifier.size(32.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
                         })
                 }
                 item {
                     LibraryListButton(
                         title = stringResource(R.string.collect_playlist),
+                        icon = Star,
+                        iconTint = if (isMiuix) MiuixTileColors.Yellow else MaterialTheme.colorScheme.primary,
                         onClick = {
-                            userInfoBatchState?.account?.profile?.userId?.let {
+                            userInfoBatchState?.profile?.userId?.let {
                                 navController.navigate(
                                     UserPlayListNav(
                                         userId = it,
@@ -243,49 +255,43 @@ fun LibraryScreen(
                                     )
                                 )
                             }
-                        },
-                        trailingContent = {
-                            Icon(
-                                imageVector = Star,
-                                contentDescription = null,
-                                Modifier.size(32.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
                         })
                 }
                 item {
                     LibraryListButton(
                         title = stringResource(R.string.record),
+                        icon = Leaderboard,
+                        iconTint = if (isMiuix) MiuixTileColors.Green else MaterialTheme.colorScheme.primary,
                         onClick = {
-                            userInfoBatchState?.account?.profile?.userId?.let {
+                            userInfoBatchState?.profile?.userId?.let {
                                 navController.navigate(RecordNav(uid = it))
                             }
-                        },
-                        trailingContent = {
-                            Icon(
-                                imageVector = Leaderboard,
-                                contentDescription = null,
-                                Modifier.size(32.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
                         })
                 }
                 item {
                     LibraryListButton(
                         title = stringResource(R.string.cloud_music),
+                        icon = Cloud,
+                        iconTint = if (isMiuix) MiuixTileColors.Indigo else MaterialTheme.colorScheme.primary,
                         onClick = {
-                            userInfoBatchState?.account?.profile?.userId?.let {
+                            userInfoBatchState?.profile?.userId?.let {
                                 navController.navigate(CloudSongNav(uid = it))
                             }
-                        },
-                        trailingContent = {
-                            Icon(
-                                imageVector = Cloud,
-                                contentDescription = null,
-                                Modifier.size(32.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
                         })
+                }
+                item {
+                    LibraryListButton(
+                        title = "我的下载",
+                        icon = Down,
+                        iconTint = if (isMiuix) MiuixTileColors.Teal else MaterialTheme.colorScheme.primary,
+                        onClick = { navController.navigate(DownloadsNav) })
+                }
+                item {
+                    LibraryListButton(
+                        title = stringResource(R.string.music_sources),
+                        icon = LibraryMusic,
+                        iconTint = if (isMiuix) MiuixTileColors.Purple else MaterialTheme.colorScheme.primary,
+                        onClick = { navController.navigate(Screen.MusicSources.route) })
                 }
             }
         }

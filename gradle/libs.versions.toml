@@ -22,6 +22,10 @@ pagingCompose = "3.3.6"
 reorderable = "2.4.3"
 protobufKotlinLite = "4.29.1"
 protobuf = "0.9.4"
+zxing = "3.5.4"
+# Haze 1.5.0 依赖 Compose 1.7.8（与本项目一致），不会引发版本冲突
+haze = "1.5.0"
+jaudiotagger = "3.0.1"
 
 
 [libraries]
@@ -60,6 +64,11 @@ ktor-client-encoding = { group = "io.ktor", name = "ktor-client-encoding", versi
 ktor-serialization-json = { group = "io.ktor", name = "ktor-serialization-kotlinx-json", version.ref = "ktor" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 protobuf-kotlin-lite = { module = "com.google.protobuf:protobuf-kotlin-lite", version.ref = "protobufKotlinLite" }
+# 扫码登录：纯 Java 的二维码生成（无运行时依赖）
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+# 音频标签读写（内嵌封面/歌词）
+jaudiotagger = { module = "net.jthink:jaudiotagger", version.ref = "jaudiotagger" }
+haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 
 
 [plugins]

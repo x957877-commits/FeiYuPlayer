@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -38,6 +40,8 @@ class SearchViewModel @Inject constructor(
     private val _suggestKeywordResponse = MutableStateFlow<SearchSuggestKeywordResponse?>(null)
     val suggestKeywordResponse: StateFlow<SearchSuggestKeywordResponse?> =
         _suggestKeywordResponse.asStateFlow()
+    private var suggestJob: Job? = null
+    private var suggestGeneration = 0L
 
     fun updateSearchType(searchType: SearchType) {
         _searchType.value = searchType
@@ -64,8 +68,18 @@ class SearchViewModel @Inject constructor(
         .cachedIn(viewModelScope)
 
     fun fetchSearchKeyword(searchValue: String) {
-        viewModelScope.launch {
-            _suggestKeywordResponse.value = SearchApi.searchSuggestKeyword(searchValue).getOrNull()
+        suggestJob?.cancel()
+        val generation = ++suggestGeneration
+        if (searchValue.isBlank()) {
+            _suggestKeywordResponse.value = null
+            return
+        }
+        suggestJob = viewModelScope.launch {
+            delay(250)
+            val result = SearchApi.searchSuggestKeyword(searchValue).getOrNull()
+            if (generation == suggestGeneration) {
+                _suggestKeywordResponse.value = result
+            }
         }
     }
 
@@ -76,6 +90,7 @@ class SearchViewModel @Inject constructor(
     )
 
     private fun saveSearch(query: String) {
+        if (query.isBlank()) return
         viewModelScope.launch {
             saveSearchQuery(context, query)
         }

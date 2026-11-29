@@ -1,10 +1,14 @@
 package com.rcmiku.music.ui.components
 
+import com.rcmiku.music.constants.miuixDp
+import com.rcmiku.music.constants.miuixSp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkOut
+import androidx.compose.foundation.focusable
+import com.rcmiku.music.ui.adaptive.tvRowHighlight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Box
@@ -78,10 +82,20 @@ inline fun ListItem(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(ListItemHeight)
-            .padding(horizontal = 6.dp),
+            // 电视端：整行可聚焦 + 整行描边。
+            // ★ 描边必须放在 padding **之前**：放在之后的话边框会被画在
+            //   内缩后的区域里，视觉上紧贴文字、几乎看不出是「一行的框」。
+            // ★ 顺序至关重要：focusable() 必须在 onFocusChanged 的【外层】（前面）。
+            //   Compose 修饰符从左到右由外向内，onFocusChanged 只能收到
+            //   它【内层】节点的焦点变化 —— 之前写成 outline 在前、focusable 在后，
+            //   onFocusChanged 监听到的是外层（永不聚焦），所以一个框都画不出来。
+            .focusable()
+            .tvRowHighlight(RoundedCornerShape(miuixDp(8.dp, 12.dp)))
+            // HyperOS 列表左右留白比 Material 3 更大（16 / 8 dp）
+            .padding(horizontal = miuixDp(6.dp, 16.dp)),
     ) {
         Box(
-            modifier = Modifier.padding(6.dp),
+            modifier = Modifier.padding(miuixDp(6.dp, 8.dp)),
             contentAlignment = Alignment.Center
         ) {
             thumbnailContent()
@@ -89,12 +103,14 @@ inline fun ListItem(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 6.dp)
+                .padding(horizontal = miuixDp(6.dp, 12.dp))
         ) {
+            // HyperOS 列表主标题：16sp、Medium 字重（M3 是 14sp 粗体）
             Text(
                 text = title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = miuixSp(14, 16),
+                fontWeight = if (com.rcmiku.music.constants.miuixMode) FontWeight.Medium
+                else FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -201,9 +217,10 @@ fun GridItem(
             fontWeight = FontWeight.Bold,
             maxLines = maxLine,
             textAlign = textAlign,
-            modifier = Modifier
-                .basicMarquee()
-                .fillMaxWidth()
+            // 不再用 basicMarquee：列表里每个溢出标题都会跑一条无限动画，
+            // 滚动时大量并发动画是掉帧主因之一。改为省略号。
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
         )
     },
     subtitle = {
@@ -321,7 +338,7 @@ fun PlaylistListItem(
     },
     thumbnailContent = {
         AsyncImage(
-            model = playlist.picUrl,
+            model = playlist.picUrl ?: playlist.coverImgUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -532,8 +549,8 @@ fun MediaItemListItem(
     isPlaying: Boolean = false,
     trailingContent: @Composable RowScope.() -> Unit = {},
 ) = ListItem(
-    title = mediaMetadata.title.toString(),
-    subtitle = mediaMetadata.artist.toString(),
+    title = (mediaMetadata.extras?.getString("originalTitle") ?: mediaMetadata.title?.toString()).orEmpty(),
+    subtitle = mediaMetadata.artist?.toString().orEmpty(),
     badges = badges,
     thumbnailContent = {
         ItemThumbnail(

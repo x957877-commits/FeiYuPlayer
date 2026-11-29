@@ -34,20 +34,14 @@ class LibraryScreenViewModel @Inject constructor() : ViewModel() {
         }
     }
 
-    private fun fetchFavoriteSong(userId: Long) {
-        viewModelScope.launch {
-            _favoriteSong.value = AccountApi.favoriteSong(userId).getOrNull()
-        }
-    }
-
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeUserIdChanges() {
         viewModelScope.launch {
             userInfo
-                .mapLatest { it?.account?.profile?.userId }
+                .mapLatest { it?.profile?.userId }
                 .distinctUntilChanged()
                 .collectLatest { userId ->
-                    userId?.let { fetchFavoriteSong(it) }
+                    _favoriteSong.value = userId?.let { AccountApi.favoriteSong(it).getOrNull() }
                 }
         }
     }

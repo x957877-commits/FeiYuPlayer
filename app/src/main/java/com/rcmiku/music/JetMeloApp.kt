@@ -1,6 +1,8 @@
 package com.rcmiku.music
 
+import kotlinx.coroutines.flow.first
 import android.app.Application
+import kotlinx.serialization.builtins.serializer
 import androidx.media3.common.util.UnstableApi
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -20,8 +22,9 @@ import com.rcmiku.ncmapi.utils.FileProvider
 import com.rcmiku.ncmapi.utils.UserAgentProvider
 import com.rcmiku.ncmapi.utils.json
 import dagger.hilt.android.HiltAndroidApp
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -29,22 +32,48 @@ import kotlinx.coroutines.launch
 @HiltAndroidApp
 class JetMeloApp : Application(), SingletonImageLoader.Factory {
 
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     @androidx.annotation.OptIn(UnstableApi::class)
-    @OptIn(DelicateCoroutinesApi::class)
     override fun onCreate() {
+
+        // ★ 后台预热 DataStore。
+        //   各页面的 rememberPreference 首次组合时会做阻塞式读取（runBlocking），
+        //   而设置页有 8 个 rememberPreference —— 打开设置时会在主线程连续阻塞读盘，
+        //   造成明显卡顿（连底栏退场动画一起掉帧）。
+        //   启动时先在 IO 线程把快照读进内存，之后所有同步读取都命中内存，不再碰磁盘。
+        applicationScope.launch {
+            runCatching { dataStore.data.first() }
+        }
         super.onCreate()
         PlayerController.init(this)
         FileProvider.init(cacheDir.resolve("ncm"))
         SongListUtil.init(filesDir.resolve("playlist"))
         UserAgentProvider.init(UserAgentUtil.DEFAULT_USER_AGENT)
-        GlobalScope.launch {
+        applicationScope.launch {
             UserAgentProvider.init(UserAgentUtil.DEFAULT_USER_AGENT)
             dataStore.data
                 .map { it[ncmCookieKey] }
                 .distinctUntilChanged()
                 .collect { ncmCookie ->
-                    if (ncmCookie?.isNotEmpty() == true)
-                        CookieProvider.init(json.decodeFromString(ncmCookie))
+                    if (ncmCookie?.isNotEmpty() == true) {
+                        // 显式序列化器 + 兜底：R8 混淆后反射式反序列化会失败导致闪退
+                        runCatching {
+                            CookieProvider.init(
+                                json.decodeFromString(
+                                    kotlinx.serialization.builtins.MapSerializer(
+                                        String.serializer(),
+                                        String.serializer()
+                                    ),
+                                    ncmCookie
+                                )
+                            )
+                        }.onFailure {
+                            CookieProvider.init(emptyMap())
+                        }
+                    } else {
+                        CookieProvider.init(emptyMap())
+                    }
                 }
         }
     }

@@ -1,9 +1,13 @@
 package com.rcmiku.music.ui.screen
 
+import com.rcmiku.music.ui.adaptive.tvFocusOutline
+import androidx.compose.ui.unit.dp
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import com.rcmiku.music.ui.adaptive.tvRowHighlight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -60,7 +64,9 @@ fun ListScreen(
                 navigationIcon = {
                     IconButton(onClick = {
                         navController.navigateUp()
-                    }) {
+                    },
+                        modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape)
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = null
@@ -71,16 +77,22 @@ fun ListScreen(
         }
     ) { padding ->
         LazyVerticalGrid(
-            contentPadding = padding,
+            // 叠加悬浮控件让位：否则滚到底时最后一项会被迷你播放条永久遮挡
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + com.rcmiku.music.ui.components.LocalFloatingNavContentPadding.current
+            ),
             columns = GridCells.Adaptive(GridThumbnailHeight),
         ) {
             topListState?.onSuccess { topList ->
-                items(topList.list) {
+                items(topList.list, key = { it.id }) {
                     with(sharedTransitionScope) {
                         PlaylistGridItem(
                             playlist = it, maxLine = 2, modifier = Modifier
                                 .fillMaxSize()
                                 .clip(MaterialTheme.shapes.small)
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable(
                                     onClick = {
                                         navController.navigate(
@@ -92,7 +104,12 @@ fun ListScreen(
                                     },
                                 ), thumbnailContent = {
                                 AsyncImage(
-                                    model = it.picUrl,
+                                    // ★ 榜单接口（/api/toplist）返回的封面字段是 coverImgUrl，
+                                    //   实测**没有** picUrl 字段（undefined）。
+                                    //   原先这里只读 picUrl → 榜单封面永远为空。
+                                    //   用模型的 cover 属性（coverImgUrl ?: picUrl ?: ""），
+                                    //   与项目其它页面（Item.kt）的取值方式保持一致。
+                                    model = it.cover,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier

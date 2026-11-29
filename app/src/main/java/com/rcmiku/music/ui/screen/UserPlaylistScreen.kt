@@ -1,9 +1,14 @@
 package com.rcmiku.music.ui.screen
 
+import com.rcmiku.music.ui.adaptive.tvFocusOutline
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import com.rcmiku.music.ui.adaptive.tvRowHighlight
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -13,12 +18,15 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +69,9 @@ fun UserPlaylistScreen(
             navigationIcon = {
                 IconButton(onClick = {
                     navController.navigateUp()
-                }) {
+                },
+                    modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape)
+                ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = null
@@ -70,8 +80,29 @@ fun UserPlaylistScreen(
             },
         )
     }) { padding ->
+        // 拿不到歌单时给出明确说明，避免整页空白（网易云对他人歌单有可见性限制）
+        if (playlistState == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "看不到对方歌单：对方未公开，或需要先关注该用户",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            return@Scaffold
+        }
         LazyVerticalGrid(
-            contentPadding = padding,
+            // 叠加悬浮控件让位：否则滚到底时最后一项会被迷你播放条永久遮挡
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + com.rcmiku.music.ui.components.LocalFloatingNavContentPadding.current
+            ),
             columns = GridCells.Adaptive(AlbumThumbnailSize),
         ) {
             with(sharedTransitionScope) {
@@ -80,6 +111,8 @@ fun UserPlaylistScreen(
                         PlaylistGridItem(
                             playlist = it, maxLine = 2, modifier = Modifier
                                 .fillMaxSize()
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable(
                                     onClick = {
                                         navController.navigate(
@@ -91,7 +124,8 @@ fun UserPlaylistScreen(
                                     },
                                 ), thumbnailContent = {
                                 GridThumbnailImage(
-                                    url = it.picUrl,
+                                    // 用户歌单接口返回的是 coverImgUrl，只取 picUrl 会没有封面
+                                    url = it.picUrl ?: it.coverImgUrl,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .sharedElement(

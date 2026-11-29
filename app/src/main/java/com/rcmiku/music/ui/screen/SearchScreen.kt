@@ -1,6 +1,9 @@
 package com.rcmiku.music.ui.screen
 
+import com.rcmiku.music.ui.adaptive.tvFocusOutline
 import androidx.compose.foundation.ExperimentalFoundationApi
+import com.rcmiku.music.ui.adaptive.tvRowHighlight
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -55,6 +58,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.rcmiku.music.LocalPlayerController
 import com.rcmiku.music.LocalPlayerState
 import com.rcmiku.music.R
+import com.rcmiku.music.constants.miuixDp
 import com.rcmiku.music.extensions.addSong
 import com.rcmiku.music.ui.components.AlbumListItem
 import com.rcmiku.music.ui.components.ArtistListItem
@@ -140,7 +144,9 @@ fun SearchScreen(
                                 navController.navigateUp()
                             else
                                 expanded = false
-                        }) {
+                        },
+                            modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape)
+                        ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = null
@@ -214,7 +220,10 @@ fun SearchScreen(
             }
 
             LazyColumn(
-                modifier = Modifier.semantics { traversalIndex = 1f }
+                modifier = Modifier.semantics { traversalIndex = 1f },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    bottom = com.rcmiku.music.ui.components.LocalFloatingNavContentPadding.current
+                )
             ) {
 
                 when (searchType) {
@@ -222,7 +231,7 @@ fun SearchScreen(
                         items(searchResults.itemCount) { index ->
                             searchResults[index]?.let { resource ->
                                 resource.toAlbumList()?.let {
-                                    AlbumListItem(album = it, modifier = Modifier.clickable {
+                                    AlbumListItem(album = it, modifier = Modifier.focusable().tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable {
                                         navController.navigate(AlbumNav(albumId = it.id))
                                     })
                                 }
@@ -234,7 +243,7 @@ fun SearchScreen(
                         items(searchResults.itemCount) { index ->
                             searchResults[index]?.let { resource ->
                                 resource.toSearchArtist()?.let {
-                                    ArtistListItem(artist = it, modifier = Modifier.clickable {
+                                    ArtistListItem(artist = it, modifier = Modifier.focusable().tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable {
                                         navController.navigate(ArtistNav(artistId = it.id))
                                     })
                                 }
@@ -246,7 +255,7 @@ fun SearchScreen(
                         items(searchResults.itemCount) { index ->
                             searchResults[index]?.let { resource ->
                                 resource.toPlaylist()?.let {
-                                    PlaylistListItem(playlist = it, Modifier.clickable {
+                                    PlaylistListItem(playlist = it, Modifier.focusable().tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable {
                                         navController.navigate(
                                             PlaylistNav(
                                                 playlistId = it.id,
@@ -268,14 +277,19 @@ fun SearchScreen(
                                         isActive = currentMediaId == song.id,
                                         song = song,
                                         songIndex = index + 1,
-                                        modifier = Modifier.clickable {
-                                            mediaController?.addSong(song)
-                                        },
+                                        modifier = Modifier
+                                            .focusable()
+                                            .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                mediaController?.addSong(song)
+                                            }, 
                                         trailingContent = {
                                             IconButton(onClick = {
                                                 selectSong = song
                                                 openBottomSheet = true
-                                            }) {
+                                            },
+                                                modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape)
+                                            ) {
                                                 Icon(
                                                     imageVector = Icons.Default.MoreVert,
                                                     contentDescription = stringResource(R.string.more)
@@ -292,7 +306,7 @@ fun SearchScreen(
                         items(searchResults.itemCount) { index ->
                             searchResults[index]?.let { resource ->
                                 resource.baseInfo?.let { voice ->
-                                    VoiceListItem(voice = voice, modifier = Modifier.clickable {
+                                    VoiceListItem(voice = voice, modifier = Modifier.focusable().tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable {
                                         navController.navigate(
                                             RadioNav(radioId = voice.id)
                                         )
@@ -334,7 +348,9 @@ fun SuggestItem(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp)
+            // HyperOS 的列表行更紧凑一点
+            .height(miuixDp(64.dp, 60.dp))
+            .padding(horizontal = miuixDp(0.dp, 4.dp))
             .combinedClickable(onClick = {
                 onClick()
             }, onLongClick = {
@@ -357,6 +373,7 @@ fun SuggestItem(
 
         IconButton(
             onClick = onInsert,
+            modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape),
         ) {
             Icon(
                 imageVector = ArrowInsert,

@@ -8,8 +8,10 @@ import com.rcmiku.ncmapi.model.SubAlbum
 class AlbumPagingSource : PagingSource<Int, SubAlbum>() {
     override fun getRefreshKey(state: PagingState<Int, SubAlbum>): Int? {
         return state.anchorPosition?.let { anchorPosition ->
-            state.closestPageToPosition(anchorPosition)?.prevKey?.plus(1)
-                ?: state.closestPageToPosition(anchorPosition)?.nextKey?.minus(1)
+            state.closestPageToPosition(anchorPosition)?.let { page ->
+                page.prevKey?.plus(page.data.size)
+                    ?: page.nextKey?.minus(page.data.size)
+            }
         }
     }
 
@@ -21,10 +23,11 @@ class AlbumPagingSource : PagingSource<Int, SubAlbum>() {
             if (response.isSuccess) {
                 val albumSublist = response.getOrThrow()
                 val data = albumSublist.data
-                val nextKey = if (albumSublist.hasMore) offset + limit else null
+                val nextOffset = offset + data.size
+                val nextKey = if (albumSublist.hasMore && data.isNotEmpty()) nextOffset else null
                 LoadResult.Page(
                     data = data,
-                    prevKey = if (offset == 0) null else offset - limit,
+                    prevKey = if (offset == 0) null else (offset - limit).coerceAtLeast(0),
                     nextKey = nextKey
                 )
             } else {

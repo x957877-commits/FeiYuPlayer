@@ -1,9 +1,12 @@
 package com.rcmiku.music.ui.screen
 
+import com.rcmiku.music.ui.adaptive.tvFocusOutline
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import com.rcmiku.music.ui.adaptive.tvRowHighlight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -52,7 +55,9 @@ fun AlbumSublistScreen(
             navigationIcon = {
                 IconButton(onClick = {
                     navController.navigateUp()
-                }) {
+                },
+                    modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape)
+                ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = null
@@ -62,7 +67,11 @@ fun AlbumSublistScreen(
         )
     }) { padding ->
         LazyColumn(
-            contentPadding = padding,
+            // 叠加悬浮控件让位：否则滚到底时最后一项会被迷你播放条永久遮挡
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + com.rcmiku.music.ui.components.LocalFloatingNavContentPadding.current
+            ),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items(albumSublist.itemCount) { index ->
@@ -80,6 +89,8 @@ fun AlbumSublistScreen(
                                     )
                                 )
                             }, modifier = Modifier
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable {
                                     navController.navigate(AlbumNav(albumId = it.id))
                                 })

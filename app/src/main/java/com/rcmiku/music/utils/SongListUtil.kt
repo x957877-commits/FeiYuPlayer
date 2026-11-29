@@ -22,8 +22,8 @@ object SongListUtil {
     }
 
     fun removeSong(songId: Long) {
-        val updatedSongList = songList.toMutableList()
-        updatedSongList.removeIf { it.id == songId }
+        // removeIf 是 Java 8 默认方法，API 24 以下抛 NoSuchMethodError —— 用 filterNot
+        val updatedSongList = songList.filterNot { it.id == songId }
         songList = updatedSongList
         saveSongList(updatedSongList)
     }
@@ -37,14 +37,19 @@ object SongListUtil {
 
     fun saveSongList(songList: List<Song>) {
         this.songList = songList
-        val songListJson = json.encodeToString<List<Song>>(songList)
+        val songListJson = json.encodeToString(
+            kotlinx.serialization.builtins.ListSerializer(Song.serializer()), songList
+        )
         File(file, SONG_LIST).writeText(songListJson)
     }
 
     fun loadSongList(): List<Song>? {
         val songListJson = File(file, SONG_LIST)
         return if (songListJson.exists()) {
-            songList = json.decodeFromString<List<Song>>(songListJson.readText())
+            songList = json.decodeFromString(
+                kotlinx.serialization.builtins.ListSerializer(Song.serializer()),
+                songListJson.readText()
+            )
             return songList
         } else {
             null

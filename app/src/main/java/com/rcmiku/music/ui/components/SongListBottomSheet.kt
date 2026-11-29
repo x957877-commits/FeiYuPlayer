@@ -1,7 +1,10 @@
 package com.rcmiku.music.ui.components
 
 import android.widget.Toast
+import com.rcmiku.music.ui.adaptive.tvFocusOutline
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import com.rcmiku.music.ui.adaptive.tvRowHighlight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rcmiku.music.R
+import com.rcmiku.music.constants.miuixDp
 import com.rcmiku.music.constants.userIdKye
 import com.rcmiku.music.utils.rememberPreference
 import com.rcmiku.ncmapi.api.account.AccountApi
@@ -84,7 +88,7 @@ fun SongListBottomSheet(
         ) {
 
             LazyColumn(
-                Modifier.padding(horizontal = 12.dp),
+                Modifier.padding(horizontal = miuixDp(12.dp, 16.dp)),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 playlist?.playlist?.let { items ->
@@ -93,6 +97,10 @@ fun SongListBottomSheet(
                         Card(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable {
                                     if (!it.containsTracks)
                                         selectedPlaylistId.value = it.id

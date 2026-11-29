@@ -1,5 +1,6 @@
 package com.rcmiku.music.ui.screen
 
+import com.rcmiku.music.ui.adaptive.tvFocusOutline
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -51,7 +52,9 @@ fun CloudSongScreen(
             navigationIcon = {
                 IconButton(onClick = {
                     navController.navigateUp()
-                }) {
+                },
+                    modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape)
+                ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = null
@@ -61,7 +64,11 @@ fun CloudSongScreen(
         )
     }) { padding ->
         LazyColumn(
-            contentPadding = padding,
+            // 叠加悬浮控件让位：否则滚到底时最后一项会被迷你播放条永久遮挡
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + com.rcmiku.music.ui.components.LocalFloatingNavContentPadding.current
+            ),
         ) {
             items(cloudSong.itemCount) { index ->
                 cloudSong[index]?.let { item ->

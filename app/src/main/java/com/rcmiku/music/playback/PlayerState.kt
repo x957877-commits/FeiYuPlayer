@@ -21,8 +21,18 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import com.rcmiku.music.constants.autoSkipNextOnErrorKey
+import com.rcmiku.music.data.ListenHistoryStore
+import com.rcmiku.music.data.SourceDiagnostics
+import com.rcmiku.music.data.SourceFallback
+import com.rcmiku.music.data.parseSourceRequest
+import com.rcmiku.music.data.SourceUrlCache
 import com.rcmiku.music.utils.dataStore
 import com.rcmiku.music.utils.get
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlin.math.min
 
 fun Player.state(context: Context): PlayerState {
     return PlayerStateImpl(this, context)
@@ -103,7 +113,7 @@ interface PlayerState {
 
 internal class PlayerStateImpl(
     override val player: Player,
-    context: Context
+    private val context: Context
 ) : PlayerState {
 
     override var remainingTime by mutableLongStateOf(0L)
@@ -219,6 +229,86 @@ internal class PlayerStateImpl(
     override var cues: CueGroup by mutableStateOf(player.currentCues)
         private set
 
+    private val listenHistoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var historySessionKey: String? = null
+    private var historySessionMediaId: String? = null
+    private var historySessionStartPosition = 0L
+    private var historySessionAccumulatedMs = 0L
+    private var historyLastPosition = 0L
+    private var historyLastTickAtMs = 0L
+    private var historyRecorded = false
+    private val listenHistoryThresholdMs = 30_000L
+
+    private fun resetListenSession(mediaItem: MediaItem?) {
+        historySessionKey = null
+        historySessionMediaId = mediaItem?.mediaId
+        historySessionStartPosition = 0L
+        historySessionAccumulatedMs = 0L
+        historyLastPosition = 0L
+        historyLastTickAtMs = 0L
+        historyRecorded = false
+        if (mediaItem == null) return
+
+        val now = System.currentTimeMillis()
+        val mediaId = mediaItem.mediaId.ifBlank { mediaItem.localConfiguration?.uri?.toString().orEmpty() }
+        val key = "$mediaId:$now:${System.identityHashCode(mediaItem)}"
+        historySessionKey = key
+        historyLastPosition = player.currentPosition.coerceAtLeast(0L)
+        historySessionStartPosition = historyLastPosition
+        historyLastTickAtMs = android.os.SystemClock.elapsedRealtime()
+        // 当前已播放歌曲在进程恢复时可能从中途开始；本地会话统计只从此刻开始。
+    }
+
+    private fun updateListenHistoryProgress() {
+        val currentItem = player.currentMediaItem ?: return
+        if (!player.isPlaying) {
+            historyLastTickAtMs = 0L
+            historyLastPosition = player.currentPosition.coerceAtLeast(0L)
+            return
+        }
+        if (historySessionMediaId != currentItem.mediaId || historySessionKey == null) {
+            resetListenSession(currentItem)
+        }
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        val position = player.currentPosition.coerceAtLeast(0L)
+        if (historyLastTickAtMs > 0L) {
+            val wallDelta = (nowElapsed - historyLastTickAtMs).coerceAtLeast(0L)
+            val positionDelta = position - historyLastPosition
+            // 只累计实际向前播放的时间：seek 不记成听歌时长；异常大间隔做上限保护。
+            if (positionDelta > 0L && wallDelta > 0L) {
+                historySessionAccumulatedMs += minOf(positionDelta, wallDelta, 5_000L)
+            }
+        }
+        historyLastPosition = position
+        historyLastTickAtMs = nowElapsed
+        if (!historyRecorded && historySessionAccumulatedMs >= listenHistoryThresholdMs) {
+            val item = currentItem
+            val uri = item.localConfiguration?.uri
+            val sourceRequest = uri?.let(::parseSourceRequest)
+            val metadata = item.mediaMetadata
+            val source = when {
+                sourceRequest != null -> "洛雪音源"
+                uri?.scheme == "content" || uri?.scheme == "file" -> "本地文件"
+                else -> "网易云"
+            }
+            val vip = sourceRequest?.musicInfo?.optInt("fee", 0)?.let { it != 0 } ?: false
+            val record = com.rcmiku.music.ListenRecord.newBuilder()
+                .setSessionKey(historySessionKey.orEmpty())
+                .setMediaId(item.mediaId)
+                .setTitle(metadata.title?.toString().orEmpty())
+                .setArtist(metadata.artist?.toString().orEmpty())
+                .setArtworkUri(metadata.artworkUri?.toString().orEmpty())
+                .setPlaybackUri(uri?.toString().orEmpty())
+                .setSource(source)
+                .setListenedMs(historySessionAccumulatedMs)
+                .setPlayedAtEpochMs(System.currentTimeMillis())
+                .setVip(vip)
+                .build()
+            historyRecorded = true
+            ListenHistoryStore.record(context, record)
+        }
+    }
+
     private val listener = object : Player.Listener {
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -232,6 +322,7 @@ internal class PlayerStateImpl(
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             this@PlayerStateImpl.currentMediaItem = mediaItem
+            resetListenSession(mediaItem)
         }
 
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
@@ -271,6 +362,31 @@ internal class PlayerStateImpl(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             this@PlayerStateImpl.isPlaying = isPlaying
+            if (isPlaying) {
+                if (historySessionKey == null || historySessionMediaId != player.currentMediaItem?.mediaId) {
+                    resetListenSession(player.currentMediaItem)
+                }
+                historyLastPosition = player.currentPosition.coerceAtLeast(0L)
+                historyLastTickAtMs = android.os.SystemClock.elapsedRealtime()
+            } else {
+                historyLastTickAtMs = 0L
+                historyLastPosition = player.currentPosition.coerceAtLeast(0L)
+            }
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int
+        ) {
+            this@PlayerStateImpl.mediaItemIndex = player.currentMediaItemIndex
+            // 外部 seek 不应该被当成实际听过；将计时锚点移到新位置。
+            historyLastPosition = player.currentPosition.coerceAtLeast(0L)
+            historyLastTickAtMs = if (player.isPlaying) android.os.SystemClock.elapsedRealtime() else 0L
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            updateListenHistoryProgress()
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) {
@@ -283,14 +399,6 @@ internal class PlayerStateImpl(
 
         override fun onPlayerErrorChanged(error: PlaybackException?) {
             this@PlayerStateImpl.playerError = error
-        }
-
-        override fun onPositionDiscontinuity(
-            oldPosition: Player.PositionInfo,
-            newPosition: Player.PositionInfo,
-            reason: Int
-        ) {
-            this@PlayerStateImpl.mediaItemIndex = player.currentMediaItemIndex
         }
 
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
@@ -335,6 +443,25 @@ internal class PlayerStateImpl(
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            val mediaItem = player.currentMediaItem
+            if (mediaItem?.localConfiguration?.uri?.scheme == "lxs" && !error.isCancellation()) {
+                val songId = mediaItem.mediaId
+                // 音源搜索播放时 mediaId 与音源返回的 id 不同，两个都标记
+                val sourceSongId = mediaItem.localConfiguration?.uri
+                    ?.let { parseSourceRequest(it)?.musicInfo?.optString("id") }.orEmpty()
+                SourceDiagnostics.log("音源直链播放失败：${error.errorCodeName} ${error.message?.take(140)}")
+                SourceUrlCache.clear()
+                // 第一次失败：标记该歌曲并立即用网易云重新解析，避免一直卡在坏地址上
+                if (!SourceFallback.isFailed(songId)) {
+                    SourceFallback.mark(songId)
+                    SourceFallback.mark(sourceSongId)
+                    SourceDiagnostics.log("已改用网易云重新解析该歌曲")
+                    player.seekToDefaultPosition(player.currentMediaItemIndex)
+                    player.prepare()
+                    player.playWhenReady = true
+                    return
+                }
+            }
             if (context.dataStore.get(autoSkipNextOnErrorKey, false) &&
                 player.hasNextMediaItem()
             ) {
@@ -351,5 +478,19 @@ internal class PlayerStateImpl(
 
     override fun dispose() {
         player.removeListener(listener)
+        listenHistoryScope.cancel()
     }
+}
+
+/**
+ * 判断播放错误是否由协程取消引起（切歌 / 暂停 / 释放播放器）。
+ * 这类错误不代表音源不可用，不能据此把歌曲降级。
+ */
+private fun PlaybackException.isCancellation(): Boolean {
+    var cause: Throwable? = this
+    while (cause != null) {
+        if (cause is kotlinx.coroutines.CancellationException) return true
+        cause = cause.cause
+    }
+    return false
 }

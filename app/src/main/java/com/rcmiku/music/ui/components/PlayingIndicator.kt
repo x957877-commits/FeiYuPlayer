@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.rcmiku.music.ui.adaptive.LocalIsTvMode
 import com.rcmiku.music.constants.ThumbnailCornerRadius
 import com.rcmiku.music.ui.icons.PlayArrow
 import kotlinx.coroutines.delay
@@ -43,13 +44,19 @@ fun PlayingIndicator(
         }
     }
 
+    // 电视端（低性能 GPU）直接跳过动画：列表里每行一个均衡器，
+    // 每行 4 个协程持续驱动 Canvas 重绘，在电视盒子上是实打实的掉帧来源。
+    // 静止成一条固定高度即可 —— 你在 10 英尺外看不出区别。
+    val tvMode = LocalIsTvMode.current
     LaunchedEffect(Unit) {
+        if (tvMode) return@LaunchedEffect
         delay(300)
         animatables.forEach { animatable ->
             launch {
                 while (true) {
                     animatable.animateTo(Random.nextFloat() * 0.9f + 0.1f)
-                    delay(50)
+                    // 降到 ~9fps：小均衡器看起来没差别，但省掉大量帧回调
+                    delay(110)
                 }
             }
         }

@@ -1,9 +1,12 @@
 package com.rcmiku.music.ui.screen
 
+import com.rcmiku.music.ui.adaptive.tvFocusOutline
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import com.rcmiku.music.ui.adaptive.tvRowHighlight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,6 +56,7 @@ import androidx.navigation.NavHostController
 import coil3.compose.AsyncImage
 import com.rcmiku.music.LocalPlayerController
 import com.rcmiku.music.LocalPlayerState
+import com.rcmiku.music.constants.miuixDp
 import com.rcmiku.music.R
 import com.rcmiku.music.constants.ThumbnailCornerRadius
 import com.rcmiku.music.data.favoriteSongIdsDatastore
@@ -105,7 +109,9 @@ fun AlbumScreen(
                 navigationIcon = {
                     IconButton(onClick = {
                         navController.navigateUp()
-                    }) {
+                    },
+                        modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape)
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = null
@@ -115,13 +121,17 @@ fun AlbumScreen(
             )
         }
     ) { padding ->
-        LazyColumn(contentPadding = padding, state = listState) {
+        LazyColumn(// 叠加悬浮控件让位：否则滚到底时最后一项会被迷你播放条永久遮挡
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + com.rcmiku.music.ui.components.LocalFloatingNavContentPadding.current
+            ), state = listState) {
             albumDetailState?.onSuccess {
                 playlistTitle = it.album.name
                 item {
                     Column(
                         modifier = Modifier
-                            .padding(horizontal = 12.dp)
+                            .padding(horizontal = miuixDp(12.dp, 16.dp))
                             .fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -158,6 +168,8 @@ fun AlbumScreen(
                             overflow = TextOverflow.Ellipsis,
                             maxLines = 2,
                             modifier = Modifier
+                                .focusable()
+                                .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .clickable {
                                     navController.navigate(ArtistNav(artistId = it.album.artist.id))
                                 }
@@ -216,7 +228,8 @@ fun AlbumScreen(
                     }
                 }
 
-                itemsIndexed(it.songs) { index, song ->
+                // 加 key：列表更新时保持每项身份稳定，滚动位置与动画不会错乱
+                itemsIndexed(it.songs, key = { _, s -> s.id }) { index, song ->
                     SongListItem(
                         isPlaying = isPlaying,
                         isActive = currentMediaId == song.id,
@@ -230,7 +243,9 @@ fun AlbumScreen(
                             IconButton(onClick = {
                                 selectSong = song
                                 openBottomSheet = true
-                            }) {
+                            },
+                                modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape)
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.MoreVert,
                                     contentDescription = stringResource(R.string.more)

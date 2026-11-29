@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+option java_package = "com.rcmiku.music";
+option java_multiple_files = true;
+
+// 单次播放满足本地听歌阈值后的记录。
+message ListenRecord {
+  string session_key = 1;
+  string media_id = 2;
+  string title = 3;
+  string artist = 4;
+  string artwork_uri = 5;
+  string source = 6;
+  int64 listened_ms = 7;
+  int64 played_at_epoch_ms = 8;
+  bool vip = 9;
+  // 原始播放 URI：保留 lxs:// 源 ID 和歌曲信息，允许音源歌曲从历史记录重新播放。
+  string playback_uri = 10;
+}
+
+message ListenHistory {
+  repeated ListenRecord records = 1;
+}

@@ -2,8 +2,11 @@ package com.rcmiku.music.ui.components
 
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
+import com.rcmiku.music.ui.adaptive.tvFocusOutline
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import com.rcmiku.music.ui.adaptive.tvRowHighlight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -51,6 +55,7 @@ import coil3.compose.AsyncImage
 import com.rcmiku.music.LocalPlayerController
 import com.rcmiku.music.LocalPlayerState
 import com.rcmiku.music.R
+import com.rcmiku.music.constants.miuixDp
 import com.rcmiku.music.constants.MediaItemHeight
 import com.rcmiku.music.constants.MediaSessionConstants
 import com.rcmiku.music.extensions.currentMediaItems
@@ -102,8 +107,10 @@ fun PlayerQueue(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .padding(horizontal = 12.dp)
+                    .padding(horizontal = miuixDp(12.dp, 16.dp))
                     .clip(MaterialTheme.shapes.small)
+                    .focusable()
+                    .tvRowHighlight(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                     .clickable { onBackPressed() }
             ) {
                 AsyncImage(
@@ -112,7 +119,7 @@ fun PlayerQueue(
                     contentScale = ContentScale.Crop,
                     modifier = imageModifier
                         .size(MediaItemHeight)
-                        .clip(MaterialTheme.shapes.small)
+                        .graphicsLayer(shape = MaterialTheme.shapes.small, clip = true)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(
@@ -121,16 +128,16 @@ fun PlayerQueue(
                         .then(modifier)
                 ) {
                     Text(
-                        text = mediaMetadata.title.toString(),
+                        text = (mediaMetadata.extras?.getString("originalTitle") ?: mediaMetadata.title?.toString()).orEmpty(),
                         maxLines = 1,
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.basicMarquee()
+                        modifier = Modifier.basicMarquee(iterations = 1)
                     )
                     Text(
-                        text = mediaMetadata.artist.toString(),
+                        text = mediaMetadata.artist?.toString().orEmpty(),
                         maxLines = 1,
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.basicMarquee(),
+                        modifier = Modifier.basicMarquee(iterations = 1),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -140,7 +147,7 @@ fun PlayerQueue(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp, bottom = 4.dp)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = miuixDp(12.dp, 16.dp)),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
@@ -251,9 +258,11 @@ fun PlayerQueue(
                             positionalThreshold = { totalDistance -> totalDistance },
                             confirmValueChange = { dismissValue ->
                                 if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
-                                    cacheMediaItems = cacheMediaItems?.toMutableList()?.apply {
-                                        removeIf { it.mediaId == mediaItem.mediaId }
-                                    }
+                                    // removeIf 是 Java 8 的 Collection 默认方法，
+                                    // Android 7.0（API 24）以下不可用会抛 NoSuchMethodError。
+                                    // 这里用等价的 filter 实现。
+                                    cacheMediaItems = cacheMediaItems
+                                        ?.filterNot { it.mediaId == mediaItem.mediaId }
                                     mediaController?.removeSong(mediaItem.mediaId)
                                 }
                                 true
@@ -276,7 +285,7 @@ fun PlayerQueue(
                                     isActive = currentMediaId == mediaItem.mediaId,
                                     mediaMetadata = mediaItem.mediaMetadata, trailingContent = {
                                         IconButton(
-                                            modifier = Modifier
+                                            modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape)
                                                 .draggableHandle(
                                                     onDragStarted = {
                                                         ViewCompat.performHapticFeedback(

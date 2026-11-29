@@ -12,8 +12,10 @@ class SearchPagingSource(
 ) : PagingSource<Int, SearchResources>() {
     override fun getRefreshKey(state: PagingState<Int, SearchResources>): Int? {
         return state.anchorPosition?.let { anchorPosition ->
-            state.closestPageToPosition(anchorPosition)?.prevKey?.plus(1)
-                ?: state.closestPageToPosition(anchorPosition)?.nextKey?.minus(1)
+            state.closestPageToPosition(anchorPosition)?.let { page ->
+                page.prevKey?.plus(page.data.size)
+                    ?: page.nextKey?.minus(page.data.size)
+            }
         }
     }
 
@@ -26,11 +28,12 @@ class SearchPagingSource(
             if (response.isSuccess) {
                 val searchResponse = response.getOrThrow()
                 val data = searchResponse.data.resources
-                val nextKey = if (searchResponse.data.more) offset + limit else null
+                val nextOffset = offset + data.size
+                val nextKey = if (searchResponse.data.more && data.isNotEmpty()) nextOffset else null
 
                 LoadResult.Page(
                     data = data,
-                    prevKey = if (offset == 0) null else offset - limit,
+                    prevKey = if (offset == 0) null else (offset - limit).coerceAtLeast(0),
                     nextKey = nextKey
                 )
             } else {

@@ -1,5 +1,6 @@
 package com.rcmiku.music.ui.screen
 
+import com.rcmiku.music.ui.adaptive.tvFocusOutline
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -37,6 +38,7 @@ import androidx.navigation.NavController
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.rcmiku.music.LocalPlayerController
 import com.rcmiku.music.LocalPlayerState
+import com.rcmiku.music.constants.miuixDp
 import com.rcmiku.music.R
 import com.rcmiku.music.extensions.playMediaAt
 import com.rcmiku.music.extensions.playMediaAtId
@@ -78,7 +80,9 @@ fun ProgramRadioScreen(
                 navigationIcon = {
                     IconButton(onClick = {
                         navController.navigateUp()
-                    }) {
+                    },
+                        modifier = Modifier.tvFocusOutline(androidx.compose.foundation.shape.CircleShape)
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = null
@@ -90,12 +94,16 @@ fun ProgramRadioScreen(
     ) { padding ->
         radioInfo?.let {
             LazyColumn(
-                contentPadding = padding, state = listState,
+                // 叠加悬浮控件让位：否则滚到底时最后一项会被迷你播放条永久遮挡
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + com.rcmiku.music.ui.components.LocalFloatingNavContentPadding.current
+            ), state = listState,
             ) {
                 item {
                     Column(
                         modifier = Modifier
-                            .padding(horizontal = 12.dp)
+                            .padding(horizontal = miuixDp(12.dp, 16.dp))
                             .fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
