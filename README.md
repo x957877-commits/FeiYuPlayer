@@ -1,5 +1,5 @@
 # 肥鱼音乐
-<img src="app\src\main\res\图标-1024px-圆角.png" height="72">
+<img src="app/src/main/res/图标-1024px-圆角.png" height="72">
 
 一个基于 Jetmelo 魔改的安卓网易云音乐播放器
 
