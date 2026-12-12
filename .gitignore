@@ -1,5 +1,7 @@
 # built application files
 *.apk
+# 交付包例外：放行根目录的正式发布 APK
+!/肥鱼音乐-v*.apk
 *.ap_
 
 # Mac files
